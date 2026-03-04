@@ -1,0 +1,59 @@
+#include <unistd.h>
+#include <stdio.h>
+#include <sys/wait.h>
+#include <string.h>
+ 
+int fdprint(int fd, char* str) {
+    size_t l = strlen(str);
+    while (l) {
+        int bytes = write(fd, str, l);
+        if (bytes == -1) return -1;
+        l -= bytes;
+        str += bytes;
+    } 
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    int p[2];
+    if (pipe(p) == -1) {
+        perror("failed to open pipe");
+        return 1;
+    }
+
+    int pid = fork();
+    if (pid == -1) {
+        perror("failed to fork");
+        return 1;
+    } 
+
+    if (pid == 0) {
+        close(0);
+        if (dup(p[0]) == -1) {
+            perror("failed to dup pipe fd");
+            return 1;
+        }
+        close(p[0]);
+        close(p[1]);
+        char* argv[] = {"/wc", 0};
+        execvp("wc", argv);
+
+        perror("failed to exec /wc");
+        return 1;
+    } 
+    
+    close(p[0]);
+    for (int i = 0; i < argc; ++i) {
+        if (fdprint(p[1], argv[i]) != -1 
+            && fdprint(p[1], "\n") != -1) {
+            continue;
+        }
+        perror("failed writing to the pipe");
+        close(p[1]);
+        wait(0);
+        return 1;   
+    }
+    close(p[1]);
+    wait(0);
+    return 0;
+}
