@@ -2,6 +2,17 @@
 #include "kernel/stat.h"
 #include "user/user.h"
 
+int fdprint(int fd, char* str) {
+    int l = strlen(str);
+    while (l) {
+        int bytes = write(fd, str, l);
+        if (bytes == -1) return -1;
+        l -= bytes;
+        str += bytes;
+    } 
+    return 0;
+}
+
 int main(int argc, char** argv) {
     int p[2];
     if (pipe(p) == -1) {
@@ -32,7 +43,14 @@ int main(int argc, char** argv) {
 
     close(p[0]);
     for (int i = 0; i < argc; ++i) {
-        fprintf(p[1], "%s\n", argv[i]);
+        if (fdprint(p[1], argv[i]) != -1 
+            && fdprint(p[1], "\n") != -1) {
+            continue;
+        }
+        fprintf(2, "failed writing to the pipe");
+        close(p[1]);
+        wait(0);
+        return 1;   
     }
     close(p[1]);
     wait(0);
