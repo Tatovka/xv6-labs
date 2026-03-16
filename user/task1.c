@@ -2,7 +2,7 @@
 #include "kernel/stat.h"
 #include "user/user.h"
 void child_code() {
-    pause(25);
+    pause(100);
 }
 
 void parent_code(int argc, char** argv, int pid) {
@@ -21,7 +21,10 @@ int main(int argc, char** argv) {
         fprintf(2, "failed to fork");
         return 1;
     } 
-    if (pid == 0) child_code();
-    else parent_code(argc, argv, pid);
+    if (pid == 0) {
+        child_code();
+        return 1;
+    }
+    parent_code(argc, argv, pid);
     return 0;
 }
