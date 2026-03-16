@@ -195,6 +195,8 @@ UPROGS=\
 	$U/_logstress\
 	$U/_forphan\
 	$U/_dorphan\
+	$U/_task1\
+	$U/_task2
 
 
 
