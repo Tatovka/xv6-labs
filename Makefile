@@ -199,6 +199,7 @@ UPROGS=\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_test\
+	$U/_conc_write\
 	$U/_ps\
 
 

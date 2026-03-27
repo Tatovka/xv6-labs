@@ -24,3 +24,4 @@
 #define SYS_mutex 23
 #define SYS_mutex_lock 24
 #define SYS_mutex_unlock 25
+#define SYS_mutex_info 26

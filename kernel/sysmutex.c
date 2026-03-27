@@ -8,10 +8,11 @@
 #include "fs.h"
 #include "file.h"
 #include "proc.h"
+#include "mutex.h"
 
 int mutexalloc(struct file** m);
 int releasemutex(struct mutex* mut);
-int aquiremutex(struct mutex* mut);
+int acquiremutex(struct mutex* mut);
 int fdalloc(struct file *f);
 
 uint64 sys_mutex(void) {
@@ -40,7 +41,7 @@ uint64 sys_mutex_lock(void) {
     }
     struct mutex* mut = myp->ofile[fd]->mutex;  
     release(&myp->lock);
-    return aquiremutex(mut);
+    return acquiremutex(mut);
 }
 
 uint64 sys_mutex_unlock(void) {
@@ -55,4 +56,27 @@ uint64 sys_mutex_unlock(void) {
     struct mutex* mut = myp->ofile[fd]->mutex;
     release(&myp->lock);
     return releasemutex(mut);
+}
+
+int mutex_holder(struct mutex* mut);
+uint64 sys_mutex_info() {
+    int fd;
+    uint64 buf;
+    argint(0, &fd);
+    struct proc* myp = myproc(); 
+    buf = myp->trapframe->a1;
+    acquire(&myp->lock);
+    if (myp->ofile[fd]->type != FD_MUTEX) {
+        release(&myp->lock);
+        return -1;
+    }
+    struct mutex_info res = {myp->ofile[fd]->ref, mutex_holder(myp->ofile[fd]->mutex)};
+    int copyRes = copyout(
+                myp->pagetable, 
+                buf, 
+                (char*) &res, 
+                sizeof(struct mutex_info)
+            );
+    release(&myp->lock);
+    return copyRes;
 }

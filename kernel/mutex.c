@@ -18,10 +18,14 @@ int releasemutex(struct mutex* mut) {
     return 0;
 }
 
-int aquiremutex(struct mutex* mut) {
+int acquiremutex(struct mutex* mut) {
     if (holdingsleep(&mut->sl)) return -1;
     acquiresleep(&mut->sl);
     return 0;
+}
+
+int mutex_holder(struct mutex* mut) {
+    return mut->sl.pid;
 }
 
 int mutexalloc(struct file** m) {
@@ -43,5 +47,6 @@ int mutexalloc(struct file** m) {
 int mutexclose(struct file* f) {
     struct mutex* mut = f->mutex;
     kfree(mut);
+    printf("mutex closed\n");
     return 0;
 }

@@ -27,6 +27,7 @@ int uptime(void);
 int mutex(void);
 int mutex_lock(int);
 int mutex_unlock(int);
+int mutex_info(int, uint64);
 
 // ulib.c
 int stat(const char*, struct stat*);
