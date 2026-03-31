@@ -31,7 +31,9 @@ OBJS = \
   $K/kernelvec.o \
   $K/plic.o \
   $K/virtio_disk.o \
-  $K/procinfo.o
+  $K/procinfo.o \
+  $K/mutex.o \
+  $K/sysmutex.o\
 
 OBJS_KCSAN = \
   $K/start.o \
@@ -197,8 +199,8 @@ UPROGS=\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_test\
+	$U/_conc_write\
 	$U/_ps\
-
 
 
 

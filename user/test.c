@@ -1,6 +1,12 @@
-#include "kernel/procinfo.h"
 #include "kernel/types.h"
+#include "kernel/param.h"
+#include "kernel/riscv.h"
+#include "kernel/spinlock.h"
+#include "kernel/syscall.h"
+#include "kernel/proc.h"
+#include "kernel/procinfo.h"
 #include "user/user.h"
+#include "kernel/mutex.h"
 
 #define assert(b, msg) do { \
         if (!(b)) {\
@@ -8,43 +14,115 @@
             exit(1); \
         }\
     } while(0);
+    
+int syncMut;
+int exitMut1;
+int exitMut2;
+int mutOtherUnlock;
+int mutClose;
 
-int main() {
-    struct procinfo* procs = malloc(64 * sizeof(struct procinfo));
 
-    printf("case 1 - get proc cnt: ");
-    int resNull = ps_listinfo(0, 0);
-    printf("running %d\n", resNull);
+struct mutex_info get_info(int fd) {
+    struct mutex_info info;
+    assert(mutex_info(fd, (uint64)&info) >= 0, "failed to get mutex info");
+    return info;
+};
 
-    printf("case 2 - small buffer\n");
-    int resSmallBuf = ps_listinfo(procs, 0);
-    assert(resSmallBuf > 0, "resSmallBuf > 0");
+void try_mutex(int* mut) {
+    if ((*mut = mutex()) < 0) {
+        fprintf(2, "failed to create mutex");
+        exit(1);
+    }
+}
 
-    printf("case 3 - incorrect addr\n");
-    int resIncAddr = ps_listinfo((struct procinfo*) 1, 64);
-    assert(resIncAddr == PI_ADDR_ERR, "resIncAddr == PI_ADDR_ERR");
+void proc1() {
+    struct mutex_info info = get_info(syncMut);
+    assert(info.refs == 2, "fail: mutex was not duplicated");
+    //2(б). закрытие мьютекса захваченного другим процессом
+    close(exitMut2);
+    assert(mutex_lock(syncMut) >= 0, "failed to lock on syncMut");
+    assert(mutex_lock(mutOtherUnlock) >= 0, "failed to lock");
+    //2(а). закрытие мьютекса захваченного текущим процессом
+    close(syncMut);
+    mutex_lock(exitMut1);
+    //3. завершение с захваченным мьютексом
+    exit(0);
+}
 
-    printf("case 4 - correct\n");
-    int resOK = ps_listinfo(procs, 64);
-    assert(resOK < 64, "resOK < 64");
-    for (int i = 0; i < resOK; ++i) {
-        printf("%d %s %s", procs[i].pid, procs[i].procname, procs[i].state);
-        if  (procs[i].parentPid != 0) {
-            printf("; ppid: %d\n", procs[i].parentPid);
+void proc2() {
+    //4. попытка разблокировать мьютекс, захваченный другим потоком
+    assert(mutex_unlock(mutOtherUnlock) < 0, "fail: other process unlocked mutex");
+    mutex_lock(exitMut2);
+    //3. завершение с захваченным мьютексом + мьютекс exitMut1 захвачен родительсим процессом
+    exit(0);
+}
+
+void test1() {
+    assert(mutex_lock(exitMut1) >= 0, "failed to lock");
+    assert(mutex_lock(exitMut2) >= 0, "failed to lock");
+    int childPid;
+    if ((childPid = fork()) > 0) {
+        printf("wait for child to close syncMut\n");
+        while(1) { 
+            struct mutex_info info = get_info(syncMut);
+            //2(а). проверка close, при захваченном мьютексе
+            if (info.refs < 2) {
+                assert(info.holder == 0, "fail: mutex was not unlocked after close");
+                info = get_info(mutOtherUnlock);
+                assert(info.holder == childPid, "fail: wrong mutex holder");
+                break;
+            }
         }
-        else printf("\n");
-    }
 
-    printf("case 5 - new proc \n");
-    int procs_cnt = ps_listinfo(0, 0);
-    int child = fork();
-    if (child == 0) {
-        pause(1);
-        exit(0);
+        //2(б). проверка, что закрытие exitMut2 из proc1 не повлияла на мьютекс
+        struct mutex_info info = get_info(exitMut2);
+        assert(info.holder == getpid(), "fail: wrong mutex holder");
+
+        printf("create second child\n");
+        if (fork() > 0) {
+            mutex_unlock(exitMut2);
+            wait(0);
+
+            //4. проверка, что попытка освободить mutOtherUnlock из proc2 не повлияла на мьютекс
+            struct mutex_info info = get_info(mutOtherUnlock);
+            assert(info.holder == childPid, "fail: wrong mutex holder");
+
+            //3. проверка, что proc2 при завершении не повлиял на exitMut1
+            info = get_info(exitMut1);
+            assert(info.holder == getpid(), "fail: wrong mutex holder");
+
+            mutex_unlock(exitMut1);
+            wait(0);
+
+            //3. проверка, что mutOtherUnlock освободился при завершении proc1
+            info = get_info(mutOtherUnlock);
+            assert(info.holder == 0, "fail: mutex was not unlocked");
+            assert(info.refs == 1, "fail: wrong ref count");
+            return;
+        }
+        proc2();
     }
-    int resNew = ps_listinfo(procs, procs_cnt);
-    assert(resNew > procs_cnt, "res > procs_cnt");
-    printf("passed\n");
-    wait(0);
+    proc1();
+}
+
+
+
+
+int main(int argc, char** argv) {
+    
+    try_mutex(&syncMut);
+    try_mutex(&mutOtherUnlock);
+    try_mutex(&mutClose);
+    try_mutex(&exitMut1);
+    try_mutex(&exitMut2);
+
+    //1. проверка read/write
+    assert(write(syncMut, "aboba", 5) < 0, "fail: write to mutex");
+    char buf;
+    assert(read(syncMut, &buf, 1) < 0, "fail: read from mutex");
+
+    test1();
+    printf("exit parent\n");
+    //после завершения должно вывестись 5 mutex closed
     return 0;
 }
