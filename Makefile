@@ -34,6 +34,7 @@ OBJS = \
   $K/procinfo.o \
   $K/mutex.o \
   $K/sysmutex.o\
+  $K/symb_dev.o\
 
 OBJS_KCSAN = \
   $K/start.o \
@@ -201,6 +202,8 @@ UPROGS=\
 	$U/_test\
 	$U/_conc_write\
 	$U/_ps\
+	$U/_hexdump\
+	$U/_hexwrite\
 
 
 
