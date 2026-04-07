@@ -1,7 +1,6 @@
 #include "kernel/procinfo.h"
 #include "kernel/types.h"
 #include "user/user.h"
-
 #define assert(b, msg) do { \
         if (!(b)) {\
             fprintf(2, msg);\
@@ -28,7 +27,7 @@ int main() {
     int resOK = ps_listinfo(procs, 64);
     assert(resOK < 64, "resOK < 64");
     for (int i = 0; i < resOK; ++i) {
-        printf("%d %s %s", procs[i].pid, procs[i].procname, procs[i].state);
+        printf("%d %s %s", procs[i].pid, procs[i].name, procstate_to_str[procs[i].state]);
         if  (procs[i].parentPid != 0) {
             printf("; ppid: %d\n", procs[i].parentPid);
         }

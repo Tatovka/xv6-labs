@@ -18,11 +18,11 @@ int main() {
     }
 
     for (int i = 0; i < res; ++i) {
-        printf("%d %s %s", procs[i].pid, procs[i].procname, procs[i].state);
+        printf("%d %s %s", procs[i].pid, procs[i].name, procstate_to_str[procs[i].state]);
         if  (procs[i].parentPid != 0) {
-            printf("; ppid: %d\n", procs[i].parentPid);
+            printf("\t parent: %d %s", procs[i].parentPid, procs[i].pname);
         }
-        else printf("\n");
+        printf("\n");
     }
     return 0;
 }

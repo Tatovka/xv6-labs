@@ -10,19 +10,21 @@
 extern struct proc proc[NPROC];
 extern struct spinlock wait_lock;
 
-const char* procstate_to_str[] = {"UNUSED", "USED", "SLEEPING", "RUNNABLE", "RUNNING", "ZOMBIE"};
-
 struct procinfo collect_info(struct proc* proc) {
-    struct procinfo pi = (struct procinfo) {proc->pid, 0, {0}, {0}};
-    strncpy(pi.procname, proc->name, 16);
-    strncpy(pi.state, procstate_to_str[proc->state], 16);
+    struct procinfo pi = (struct procinfo) {proc->pid, 0, {0}, {0}, 0};
     acquire(&wait_lock);
     if (proc->parent != 0) {
         acquire(&proc->parent->lock);
         pi.parentPid = proc->parent->pid;
+        strncpy(pi.pname, proc->parent->name, PROC_NAME_MAX_SZ);
         release(&proc->parent->lock);
     }
     release(&wait_lock);
+
+    acquire(&(proc->lock));
+    strncpy(pi.name, proc->name, PROC_NAME_MAX_SZ);
+    pi.state = proc->state - 1;
+    release(&(proc->lock));
     return pi;   
 }
 
@@ -48,9 +50,9 @@ uint64 sys_ps_listinfo (void) {
     for (int i = 0; i < NPROC; ++i) {
         acquire(&(proc[i].lock));
         if (proc[i].state != UNUSED) { 
+            release(&(proc[i].lock));
             running++;
             if (running > lim) {
-                release(&(proc[i].lock));
                 return running;
             }
             struct procinfo info = collect_info(&proc[i]);
@@ -61,9 +63,9 @@ uint64 sys_ps_listinfo (void) {
                 sizeof(struct procinfo)
             );
             if (copyRes == -1) {
-                release(&(proc[i].lock));
                 return PI_ADDR_ERR;
             }
+            continue;
         }
         release(&(proc[i].lock));
     }
