@@ -34,13 +34,10 @@ uint64 sys_mutex_lock(void) {
     int fd;
     argint(0, &fd);
     struct proc* myp = myproc(); 
-    acquire(&myp->lock);
     if (myp->ofile[fd]->type != FD_MUTEX) {
-        release(&myp->lock);
         return -1;
     }
     struct mutex* mut = myp->ofile[fd]->mutex;  
-    release(&myp->lock);
     return acquiremutex(mut);
 }
 

@@ -41,12 +41,13 @@ int mutexalloc(struct file** m) {
     fp->mutex = mut;
     fp->readable = 0;
     fp->writable = 0;
+    printf("mutex %lx created\n", (uint64)mut);
     return 0;
 }
 
 int mutexclose(struct file* f) {
     struct mutex* mut = f->mutex;
     kfree(mut);
-    printf("mutex closed\n");
+    printf("mutex %lx closed\n", (uint64)f->mutex);
     return 0;
 }
