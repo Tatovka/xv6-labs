@@ -42,3 +42,8 @@ entry("getpid");
 entry("sbrk");
 entry("pause");
 entry("uptime");
+entry("ps_listinfo");
+entry("mutex");
+entry("mutex_lock");
+entry("mutex_unlock");
+entry("mutex_info");

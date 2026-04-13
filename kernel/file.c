@@ -25,6 +25,8 @@ fileinit(void)
   initlock(&ftable.lock, "ftable");
 }
 
+int mutexclose(struct file* f);
+int releasemutex(struct mutex* mut);
 // Allocate a file structure.
 struct file*
 filealloc(void)
@@ -60,10 +62,12 @@ void
 fileclose(struct file *f)
 {
   struct file ff;
-
   acquire(&ftable.lock);
   if(f->ref < 1)
     panic("fileclose");
+  if (f->type == FD_MUTEX) {
+    releasemutex(f->mutex);
+  }
   if(--f->ref > 0){
     release(&ftable.lock);
     return;
@@ -79,6 +83,8 @@ fileclose(struct file *f)
     begin_op();
     iput(ff.ip);
     end_op();
+  } else if (ff.type == FD_MUTEX) {
+    mutexclose(f);
   }
 }
 
@@ -117,6 +123,8 @@ fileread(struct file *f, uint64 addr, int n)
     if(f->major < 0 || f->major >= NDEV || !devsw[f->major].read)
       return -1;
     r = devsw[f->major].read(1, addr, n);
+  } else if(f->type == FD_MUTEX){
+    return -1;
   } else if(f->type == FD_INODE){
     ilock(f->ip);
     if((r = readi(f->ip, 1, addr, f->off, n)) > 0)
@@ -145,6 +153,8 @@ filewrite(struct file *f, uint64 addr, int n)
     if(f->major < 0 || f->major >= NDEV || !devsw[f->major].write)
       return -1;
     ret = devsw[f->major].write(1, addr, n);
+  } else if(f->type == FD_MUTEX){
+    return -1;
   } else if(f->type == FD_INODE){
     // write a few blocks at a time to avoid exceeding
     // the maximum log transaction size, including
