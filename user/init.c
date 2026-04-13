@@ -10,6 +10,14 @@
 #include "kernel/fcntl.h"
 
 char *argv[] = { "sh", 0 };
+int exists(char* name) {
+  int fd = 0;
+  if((fd = open(name, O_RDWR)) < 0){
+    return 0;
+  }
+  close(fd);
+  return 1;
+}
 
 int
 main(void)
@@ -23,10 +31,14 @@ main(void)
   dup(0);  // stdout
   dup(0);  // stderr
 
-  mknod("null", SYMBOLIC, DEVNULL);
-  mknod("zero", SYMBOLIC, DEVZERO);
-  mknod("urandom", SYMBOLIC, DEVURANDOM);
-  mknod("nullstat", SYMBOLIC, DEVNULLSTAT);
+  if (!exists("null"))
+    mknod("null", SYMBOLIC, DEVNULL);
+  if (!exists("zero")) 
+    mknod("zero", SYMBOLIC, DEVZERO);
+  if (!exists("urandom")) 
+    mknod("urandom", SYMBOLIC, DEVURANDOM);
+  if (!exists("nullstat")) 
+    mknod("nullstat", SYMBOLIC, DEVNULLSTAT);
 
 
   for(;;){
