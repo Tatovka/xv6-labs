@@ -5,6 +5,7 @@
 #include "defs.h"
 
 volatile static int started = 0;
+void utilsinit();
 
 // start() jumps here in supervisor mode on all CPUs.
 void
@@ -12,6 +13,7 @@ main()
 {
   if(cpuid() == 0){
     consoleinit();
+    utilsinit();
     printfinit();
     printf("\n");
     printf("xv6 kernel is booting\n");
